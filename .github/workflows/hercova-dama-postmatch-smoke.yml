@@ -1,0 +1,24 @@
+name: HERCOVA DAMA post-match checks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check required endpoint configuration
+        env:
+          WORKER_URL: ${{ secrets.HERCOVA_DAMA_WORKER_URL }}
+          ADMIN_TOKEN: ${{ secrets.HERCOVA_DAMA_ADMIN_TOKEN }}
+        run: |
+          test -n "$WORKER_URL" || (echo "Missing HERCOVA_DAMA_WORKER_URL secret" && exit 1)
+          test -n "$ADMIN_TOKEN" || (echo "Missing HERCOVA_DAMA_ADMIN_TOKEN secret" && exit 1)
+          curl --fail --silent --show-error "$WORKER_URL/health"
+          curl --fail --silent --show-error -X POST "$WORKER_URL/v1/run-analysis" \
+            -H "Authorization: Bearer $ADMIN_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{}'
