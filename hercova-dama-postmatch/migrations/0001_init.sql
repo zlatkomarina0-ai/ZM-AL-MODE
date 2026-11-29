@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS hercova_analizi (
   matches_analyzed INTEGER NOT NULL,
   correct_predictions INTEGER NOT NULL,
   accuracy_percent REAL NOT NULL,
+  data_signature TEXT NOT NULL,
   report TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
