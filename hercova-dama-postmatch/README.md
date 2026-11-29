@@ -4,7 +4,7 @@ This is a separate Worker service for the post-match capability of the existing 
 
 ## What it does
 - Accepts a pre-match 1/X/2 prediction and odds via authenticated `POST /v1/predictions`.
-- Daily scheduled task fetches finished fixtures from football-data.org for the last 7 days and updates only rows whose `football_data_id` matches.
+- A daily GitHub Actions schedule calls the Worker, which fetches finished fixtures from football-data.org for the last 7 days and updates only rows whose `football_data_id` matches.
 - Calculates prediction accuracy and asks Gemini to summarize patterns from up to the latest 100 completed tracked matches.
 - Stores reports in D1. No paid-provider fallback is implemented.
 
@@ -26,6 +26,9 @@ This is a separate Worker service for the post-match capability of the existing 
 
 ## Endpoint authentication
 All prediction writes, manual runs and reports require `Authorization: Bearer <ADMIN_TOKEN>`.
+
+## Daily automation
+The workflow `.github/workflows/hercova-dama-postmatch-smoke.yml` runs daily at 05:15 UTC and can also be started manually. Configure repository Actions secrets `HERCOVA_DAMA_WORKER_URL` (base URL of the deployed Worker) and `HERCOVA_DAMA_ADMIN_TOKEN` (same value as Worker secret `ADMIN_TOKEN`). GitHub Actions invokes `/v1/run-analysis`; Cloudflare Cron is intentionally not enabled to avoid duplicate runs.
 
 ## Deployment
 This repository contains a Wrangler template, not a live Cloudflare deployment. The D1 ID and secrets are account-specific and cannot be safely inferred from GitHub.
