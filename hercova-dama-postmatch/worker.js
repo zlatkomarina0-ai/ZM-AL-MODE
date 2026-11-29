@@ -93,8 +93,12 @@ export default {
     }
     if (request.method === 'POST' && url.pathname === '/v1/predictions') {
       if (!authorized(request, env)) return json({ ok: false, error: 'Unauthorized' }, 401);
+      if (Number(request.headers.get('Content-Length') || 0) > 8192) return json({ ok: false, error: 'Request too large' }, 413);
+      let raw;
+      try { raw = await request.text(); } catch { return json({ ok: false, error: 'Could not read request' }, 400); }
+      if (new TextEncoder().encode(raw).byteLength > 8192) return json({ ok: false, error: 'Request too large' }, 413);
       let b;
-      try { b = await request.json(); } catch { return json({ ok: false, error: 'Invalid JSON' }, 400); }
+      try { b = JSON.parse(raw); } catch { return json({ ok: false, error: 'Invalid JSON' }, 400); }
       if (!b || !/^[0-9]{1,30}$/.test(String(b.footballDataId || '')) ||
           typeof b.homeTeam !== 'string' || !b.homeTeam.trim() || b.homeTeam.length > 100 ||
           typeof b.awayTeam !== 'string' || !b.awayTeam.trim() || b.awayTeam.length > 100 ||
@@ -133,11 +137,5 @@ export default {
       return json({ ok: true, reports: rows.results || [] });
     }
     return json({ ok: false, error: 'Not found' }, 404);
-  },
-  async scheduled(controller, env, ctx) {
-    ctx.waitUntil((async () => {
-      await updateResults(env);
-      await analyzeHistory(env);
-    })());
   }
 };
