@@ -1,6 +1,8 @@
-name: HERCOVA DAMA post-match checks
+name: HERCOVA DAMA post-match daily analysis
 
 on:
+  schedule:
+    - cron: '15 5 * * *'
   workflow_dispatch:
 
 permissions:
