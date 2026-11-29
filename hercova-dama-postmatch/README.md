@@ -5,7 +5,7 @@ This is a separate Worker service for the post-match capability of the existing 
 ## What it does
 - Accepts a pre-match 1/X/2 prediction and odds via authenticated `POST /v1/predictions`.
 - A daily GitHub Actions schedule calls the Worker, which fetches finished fixtures from football-data.org for the last 7 days and updates only rows whose `football_data_id` matches.
-- Calculates prediction accuracy and asks Gemini to summarize patterns from up to the latest 100 completed tracked matches.
+- Calculates prediction accuracy and asks Gemini to summarize patterns from up to the latest 100 completed tracked matches. It hashes the analyzed dataset and skips duplicate daily AI reports when no results have changed.
 - Stores reports in D1. No paid-provider fallback is implemented.
 
 ## Important limits
