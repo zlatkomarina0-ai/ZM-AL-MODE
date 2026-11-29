@@ -1,0 +1,38 @@
+name: HERCOVA DAMA validation
+
+on:
+  pull_request:
+    paths:
+      - 'hercova-dama-postmatch/**'
+      - '.github/workflows/hercova-dama-validation.yml'
+      - 'zlatko-gemini-free/worker.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate Worker JavaScript syntax
+        run: |
+          node --input-type=module --check < hercova-dama-postmatch/worker.js
+          node --input-type=module --check < zlatko-gemini-free/worker.js
+      - name: Validate D1 migration
+        run: |
+          python - <<'PY'
+          import sqlite3
+          db = sqlite3.connect(':memory:')
+          with open('hercova-dama-postmatch/migrations/0001_init.sql', encoding='utf-8') as f:
+              db.executescript(f.read())
+          tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+          assert {'mecevi', 'hercova_analizi'} <= tables, tables
+          cols = {r[1] for r in db.execute('PRAGMA table_info(mecevi)')}
+          assert {'football_data_id','prediction','actual_result','prediction_correct'} <= cols, cols
+          print('D1 schema OK')
+          PY
