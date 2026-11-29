@@ -84,7 +84,7 @@ async function analyzeHistory(env) {
     return { skipped: true, reason: 'No new result data since the last report', matchesAnalyzed: n, correct, accuracyPercent };
   }
   const summary = { matchesAnalyzed: n, correct, accuracyPercent, matches: rows.results };
-  const prompt = 'Анализирај ги овие историски прогнози и резултати. Извлечи најмногу 5 внимателни обрасци, ограничувања на примерокот и практични проверки за подобрување. Не тврди дека коефициентите или исходите докажуваат причинска врска. Не создавај податоци. Врати структуриран извештај со: резиме, забележани обрасци, ризици/ограничувања, следни проверки.\\n\\nПОДАТОЦИ:\\n' + JSON.stringify(summary);
+  const prompt = 'Анализирај ги овие историски прогнози и резултати. Извлечи најмногу 5 внимателни обрасци, ограничувања на примерокот и практични проверки за подобрување. Не тврди дека коефициентите или исходите докажуваат причинска врска. Не создавај податоци. Врати структуриран извештај со: резиме, забележани обрасци, ризици/ограничувања, следни проверки.\n\nПОДАТОЦИ:\n' + JSON.stringify(summary);
   const analysis = await gemini(env, prompt);
   if (analysis.text) {
     await env.DB.prepare('INSERT INTO hercova_analizi (period_end, matches_analyzed, correct_predictions, accuracy_percent, data_signature, report) VALUES (?, ?, ?, ?, ?, ?)')
