@@ -76,14 +76,21 @@ async function analyzeHistory(env) {
   if (!rows.results?.length) return { skipped: true, reason: 'No completed tracked matches yet' };
   const n = rows.results.length;
   const correct = rows.results.filter(x => x.prediction_correct === 1).length;
-  const summary = { matchesAnalyzed: n, correct, accuracyPercent: Math.round(correct / n * 1000) / 10, matches: rows.results };
-  const prompt = 'Анализирај ги овие историски прогнози и резултати. Извлечи најмногу 5 внимателни обрасци, ограничувања на примерокот и практични проверки за подобрување. Не тврди дека коефициентите или исходите докажуваат причинска врска. Не создавај податоци. Врати структуриран извештај со: резиме, забележани обрасци, ризици/ограничувања, следни проверки.\n\nПОДАТОЦИ:\n' + JSON.stringify(summary);
+  const accuracyPercent = Math.round(correct / n * 1000) / 10;
+  const dataSignature = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(rows.results))))]
+    .map(byte => byte.toString(16).padStart(2, '0')).join('');
+  const previous = await env.DB.prepare('SELECT data_signature FROM hercova_analizi ORDER BY id DESC LIMIT 1').first();
+  if (previous?.data_signature === dataSignature) {
+    return { skipped: true, reason: 'No new result data since the last report', matchesAnalyzed: n, correct, accuracyPercent };
+  }
+  const summary = { matchesAnalyzed: n, correct, accuracyPercent, matches: rows.results };
+  const prompt = 'Анализирај ги овие историски прогнози и резултати. Извлечи најмногу 5 внимателни обрасци, ограничувања на примерокот и практични проверки за подобрување. Не тврди дека коефициентите или исходите докажуваат причинска врска. Не создавај податоци. Врати структуриран извештај со: резиме, забележани обрасци, ризици/ограничувања, следни проверки.\\n\\nПОДАТОЦИ:\\n' + JSON.stringify(summary);
   const analysis = await gemini(env, prompt);
   if (analysis.text) {
-    await env.DB.prepare('INSERT INTO hercova_analizi (period_end, matches_analyzed, correct_predictions, accuracy_percent, report) VALUES (?, ?, ?, ?, ?)')
-      .bind(new Date().toISOString(), n, correct, summary.accuracyPercent, analysis.text).run();
+    await env.DB.prepare('INSERT INTO hercova_analizi (period_end, matches_analyzed, correct_predictions, accuracy_percent, data_signature, report) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(new Date().toISOString(), n, correct, accuracyPercent, dataSignature, analysis.text).run();
   }
-  return { matchesAnalyzed: n, correct, accuracyPercent: summary.accuracyPercent, analysis: analysis.text || null, skipped: analysis.skipped || false };
+  return { matchesAnalyzed: n, correct, accuracyPercent, analysis: analysis.text || null, skipped: analysis.skipped || false };
 }
 export default {
   async fetch(request, env) {
