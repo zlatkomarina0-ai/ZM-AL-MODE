@@ -1,0 +1,127 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseSportLifeText } from './pluton-scheduled.mjs';
+
+const MAX_SOURCE_BYTES = 2_000_000;
+const TIMEOUT_MS = 12_000;
+
+export function parseSourceList(raw = '') {
+  return String(raw).split(/[\\n,;]/).map(value => value.trim()).filter(Boolean);
+}
+
+export function validateSourceUrl(raw, allowedHosts) {
+  let url;
+  try { url = new URL(raw); } catch { throw new Error('Invalid source URL.'); }
+  if (url.protocol !== 'https:') throw new Error('Only HTTPS sources are allowed.');
+  if (url.username || url.password) throw new Error('Source URL must not contain embedded credentials.');
+  if (url.port && url.port !== '443') throw new Error('Non-standard ports are not allowed.');
+  const host = url.hostname.toLowerCase();
+  if (!allowedHosts.has(host)) throw new Error('Source host is not in JOKER2_ALLOWED_HOSTS: ' + host);
+  return url;
+}
+
+function normalizeRecords(payload) {
+  const rows = Array.isArray(payload) ? payload
+    : payload && typeof payload === 'object' && Array.isArray(payload.matches) ? payload.matches
+    : payload && typeof payload === 'object' && Array.isArray(payload.events) ? payload.events
+    : null;
+  if (!rows) return [];
+  return rows.filter(row => row && typeof row === 'object' && !Array.isArray(row)).map((row, i) => ({
+    matchId: String(row.matchId ?? row.id ?? row.sifra ?? 'SRC-' + (i + 1)),
+    homeTeam: String(row.homeTeam ?? row.home ?? row.domakin ?? ''),
+    awayTeam: String(row.awayTeam ?? row.away ?? row.gosti ?? ''),
+    sport: row.sport ?? '',
+    league: row.league ?? row.liga ?? '',
+    vreme: row.vreme ?? row.startTime ?? row.date ?? '',
+    odds: row.odds && typeof row.odds === 'object' ? row.odds : {},
+  })).filter(row => row.homeTeam.trim() && row.awayTeam.trim());
+}
+
+export async function fetchConfiguredSource(rawUrl, { allowedHosts, fetchImpl = fetch, now = () => new Date() } = {}) {
+  const url = validateSourceUrl(rawUrl, allowedHosts ?? new Set());
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await fetchImpl(url, {
+      method: 'GET',
+      redirect: 'error',
+      signal: controller.signal,
+      headers: { accept: 'application/json, text/plain;q=0.9, text/html;q=0.7', 'user-agent': 'ZLATKO-JOKER2-FLASTER/1.0 (+configured-source-fetcher)' },
+    });
+    if (!response.ok) throw new Error('Source returned HTTP ' + response.status + '.');
+    const type = (response.headers.get('content-type') ?? '').toLowerCase();
+    if (!(type.includes('json') || type.startsWith('text/'))) throw new Error('Unsupported source content type.');
+    const declaredLength = Number(response.headers.get('content-length') ?? 0);
+    if (declaredLength > MAX_SOURCE_BYTES) throw new Error('Source response exceeds 2 MB limit.');
+    const body = await response.text();
+    if (Buffer.byteLength(body, 'utf8') > MAX_SOURCE_BYTES) throw new Error('Source response exceeds 2 MB limit.');
+    let matches = [];
+    if (type.includes('json')) {
+      let parsed;
+      try { parsed = JSON.parse(body); } catch { throw new Error('Source claims JSON but returned invalid JSON.'); }
+      matches = normalizeRecords(parsed);
+    } else {
+      matches = parseSportLifeText(body);
+    }
+    return {
+      source: url.origin + url.pathname,
+      fetchedAt: now().toISOString(),
+      contentType: type || 'unknown',
+      status: 'completed',
+      matchCount: matches.length,
+      matches,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function runFlaster({ env = process.env, outputDir = env.JOKER2_OUTPUT_DIR || 'artifacts/joker2-flaster', fetchImpl = fetch, now = () => new Date() } = {}) {
+  const urls = parseSourceList(env.JOKER2_SOURCE_URLS);
+  const allowedHosts = new Set(parseSourceList(env.JOKER2_ALLOWED_HOSTS).map(host => host.toLowerCase()));
+  if (!urls.length) {
+    const report = { status: 'skipped_no_sources', fetchedAt: now().toISOString(), message: 'Set JOKER2_SOURCE_URLS and JOKER2_ALLOWED_HOSTS to enable the FLASTER. No sources were contacted.', sources: [], matches: [] };
+    await mkdir(resolve(outputDir), { recursive: true });
+    await writeFile(resolve(outputDir, 'flaster-report.json'), JSON.stringify(report, null, 2) + '\\n');
+    return report;
+  }
+  if (!allowedHosts.size) throw new Error('JOKER2_ALLOWED_HOSTS must explicitly allow every configured source host.');
+  const sources = [];
+  for (const url of urls) {
+    try { sources.push(await fetchConfiguredSource(url, { allowedHosts, fetchImpl, now })); }
+    catch (error) {
+      sources.push({ source: (() => { try { const u = new URL(url); return u.origin + u.pathname; } catch { return '[invalid URL]'; } })(), fetchedAt: now().toISOString(), status: 'failed', error: error instanceof Error ? error.message : 'Unknown source error', matchCount: 0, matches: [] });
+    }
+  }
+  const seen = new Set();
+  const matches = [];
+  for (const source of sources) for (const match of source.matches ?? []) {
+    const key = [match.matchId.toLowerCase(), match.homeTeam.toLowerCase().trim(), match.awayTeam.toLowerCase().trim()].join('|');
+    if (!seen.has(key)) { seen.add(key); matches.push({ ...match, source: source.source, sourceFetchedAt: source.fetchedAt }); }
+  }
+  const report = {
+    status: sources.every(source => source.status === 'failed') ? 'failed' : sources.some(source => source.status === 'failed') ? 'partial' : 'completed',
+    fetchedAt: now().toISOString(),
+    configuredSources: urls.length,
+    successfulSources: sources.filter(source => source.status === 'completed').length,
+    totalFetchedMatches: sources.reduce((n, source) => n + (source.matchCount ?? 0), 0),
+    uniqueMatches: matches.length,
+    sources: sources.map(({ matches: _matches, ...source }) => source),
+    matches,
+  };
+  await mkdir(resolve(outputDir), { recursive: true });
+  await writeFile(resolve(outputDir, 'flaster-report.json'), JSON.stringify(report, null, 2) + '\\n');
+  return report;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  try {
+    const report = await runFlaster();
+    console.log(JSON.stringify({ status: report.status, configuredSources: report.configuredSources ?? 0, successfulSources: report.successfulSources ?? 0, uniqueMatches: report.uniqueMatches ?? 0 }));
+    if (report.status === 'failed') process.exitCode = 1;
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : 'FLASTER failed.');
+    process.exitCode = 1;
+  }
+}
