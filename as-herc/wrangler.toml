@@ -1,0 +1,6 @@
+name = "as-herc"
+main = "src/index.js"
+compatibility_date = "2026-11-30"
+
+# Deploy only after reviewing the scaffold and configuring any required
+# secrets/bindings. No secrets belong in this file.
