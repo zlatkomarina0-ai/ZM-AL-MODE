@@ -1,5 +1,5 @@
 import { DAMA_TREF_MAX_SOURCES, inspectDamaTrefInput, validateDamaTrefSourceUrl } from './pluton-dama-tref';
-import { countJoker2Bands, JOKER2_BANDS, JOKER2_TOTAL_PLANNED_WORKERS, scanMatchCoefficients } from './pluton-joker2';
+import { countJoker2Bands, JOKER2_BANDS, JOKER2_GROUPS, JOKER2_TOTAL_CHIEFS, JOKER2_TOTAL_POSITIONS, JOKER2_TOTAL_WORKERS, JOKER2_TEAM_COUNT, scanMatchCoefficients } from './pluton-joker2';
 import {
   createPikovaProject,
   createPikovaState,
@@ -175,25 +175,34 @@ if (mainContent && bottomNav && !document.getElementById('tab-pluton')) {
         <p class="pluton-small">Излезната политика е default-deny во библиотеката. Реално блокирање мрежа, безбедно преземање и антивирусно скенирање мора да се спроведат на сервер/изолирана околина; UI проверките сами по себе не ја обезбедуваат таа заштита.</p>
       </section>
       <section class="pluton-card" id="pluton-joker2">
-        <h3>JOKER 2 ♣ — паралелна линија за коефициенти</h3>
-        <p class="pluton-intro">Посебна линија покрај главната. Анализира ги коефициентите од внесениот билтен и ги групира во пет опсези. Бројките за работници се планирани логички капацитети, не активни компјутери.</p>
+        <h3>JOKER 2 ♣ — линија со 100 оперативни тимови</h3>
+        <p class="pluton-intro">Десет групи по 10 работници во секој тим. Шест групи класифицираат коефициенти; четири групи прибираат, усогласуваат и проверуваат податоци. Ова е логичка организација во софтверот, не тврдење дека постојат активни човечки работници или посебни компјутери.</p>
         <div class="pluton-stats">
-          <div class="pluton-stat"><span>Планирани работници</span><strong id="joker2-workers">2.5M</strong></div>
+          <div class="pluton-stat"><span>Оперативни тимови</span><strong>${JOKER2_TEAM_COUNT}</strong></div>
+          <div class="pluton-stat"><span>Групи по тим</span><strong>10</strong></div>
+          <div class="pluton-stat"><span>Работници вкупно</span><strong id="joker2-workers">${JOKER2_TOTAL_WORKERS.toLocaleString('en-US')}</strong></div>
+          <div class="pluton-stat"><span>Шефови</span><strong>${JOKER2_TOTAL_CHIEFS}</strong></div>
+          <div class="pluton-stat"><span>Позиции со шефови</span><strong>${JOKER2_TOTAL_POSITIONS.toLocaleString('en-US')}</strong></div>
           <div class="pluton-stat"><span>Прочитани коефициенти</span><strong id="joker2-total">0</strong></div>
           <div class="pluton-stat"><span>Надвор од опсезите</span><strong id="joker2-excluded">0</strong></div>
-          <div class="pluton-stat"><span>Извори по работник</span><strong>1,000</strong></div>
+          <div class="pluton-stat"><span>Парламент</span><strong>100 × 1%</strong></div>
         </div>
+        <h4>Задачи на сите 10 групи во еден тим</h4>
         <div class="joker2-grid">
-          ${JOKER2_BANDS.map(band => '<div class="joker2-band"><span>Опсег ' + band.label + '</span><strong id="joker2-count-' + band.id + '">0 коефициенти</strong><span>' + band.plannedWorkers.toLocaleString('en-US') + ' планирани работници</span></div>').join('')}
+          ${JOKER2_GROUPS.map(group => '<div class="joker2-band"><span>Група ' + group.number + ' · ' + group.workers + ' работници</span><strong>' + escapeHtml(group.name) + '</strong><span>' + escapeHtml(group.purpose) + '</span></div>').join('')}
         </div>
-        <p class="pluton-small">Граници без преклопување: 5 влегува во 5–10; 10 во 10–20; 20 во 20–30; 30 останува во 20–30; само вредности поголеми од 30 влегуваат во „над 30“.</p>
+        <h4>Распределба на коефициентите</h4>
+        <div class="joker2-grid">
+          ${JOKER2_BANDS.map(band => '<div class="joker2-band"><span>' + escapeHtml(band.label) + '</span><strong id="joker2-count-' + band.id + '">0 коефициенти</strong><span>10 работници по тим; 1.000 планирани позиции низ 100 тимови</span></div>').join('')}
+        </div>
+        <p class="pluton-small">Граници без преклопување: коефициент точно 2 оди во група 1; над 2 и под 5 во група 2; точно 5 во група 3; точно 10 во група 4; точно 20 и точно 30 во група 5; над 30 во група 6. Вредности под 2, невалидни вредности, NaN и бесконечност се исклучуваат.</p>
         <div class="pluton-actions">
           <button id="joker2-scan" class="pluton-btn primary">Скенирај внесени коефициенти</button>
           <button id="joker2-export" class="pluton-btn">Извези JOKER 2 CSV</button>
         </div>
         <p id="joker2-message" class="pluton-message" role="status"></p>
-        <div class="pluton-table-wrap"><table><thead><tr><th>Меч</th><th>Пазар</th><th>Коефициент</th><th>Опсег</th></tr></thead><tbody id="joker2-rows"><tr><td colspan="4">Увези билтен, па скенирај.</td></tr></tbody></table></div>
-        <p class="pluton-small">Наследена опрема од линијата AS KARO: PLUTON CODE ♠, 1.000 веб-извори по работник како проектна цел и заедничка цел од 200 милиони компјутери. Нема реални веб-пребарувања или AI API повици во оваа верзија.</p>
+        <div class="pluton-table-wrap"><table><thead><tr><th>Меч</th><th>Пазар</th><th>Коефициент</th><th>Група / опсег</th></tr></thead><tbody id="joker2-rows"><tr><td colspan="4">Увези билтен, па скенирај.</td></tr></tbody></table></div>
+        <p class="pluton-small">Гласови во Парламентот: 100, по 1% секој, вкупно 100%. Оваа верзија обработува увезени податоци локално; не прави автоматско пребарување на интернет, не повикува надворешен AI и не активира 10.000 автономни работници.</p>
       </section>
       <section class="pluton-card">
         <h3>4. Последни задачи</h3>
