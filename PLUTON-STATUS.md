@@ -33,6 +33,9 @@ GitHub Actions runs the PLUTON unit tests (`npm run test:pluton`) and `npm run b
 - Defined 100 operational logical teams, one chief per team, and ten groups of ten workers per team: 10,000 planned workers plus 100 chiefs = 10,100 total positions.
 - Group 1 handles coefficient exactly 2; Group 2 handles values >2 and <5; Group 3 handles [5,10); Group 4 handles [10,20); Group 5 handles [20,30]; Group 6 handles >30. Values below 2, non-numeric values, NaN, and infinities are excluded.
 - Group 7 is the 10-worker FLASTER attached to each team to dig/search for available data from configured sources; Group 8 normalizes team data; Group 9 organizes match data; Group 10 merges, checks, and reports results. Each team chief coordinates the ten groups and submits the checked report.
+- Added `scripts/joker2-flaster.mjs` for configurable HTTPS source fetching, explicit hostname allowlist, redirect rejection, timeout/response-size limits, JSON feed normalization, supported SportLife text parsing, source timestamps, deduplication, and JSON report output.
+- Added `scripts/joker2-flaster.test.mjs` and scheduled/manual workflow `.github/workflows/joker2-flaster.yml`. It runs Tuesday/Friday at 07:30 Europe/Skopje and uploads a report artifact.
+- To activate real fetching, repository Actions variables `JOKER2_SOURCE_URLS` and `JOKER2_ALLOWED_HOSTS` must be configured with authorized HTTPS feeds. Without them, the run reports `skipped_no_sources`; no live source is configured yet. No provider API key is required.
 - Parliament allocation: 100 votes × 1% = 100%.
 - The PLUTON UI displays the ten group responsibilities, the architecture totals, coefficient-band counts, and CSV export.
 - These are logical architecture targets only. No live workers/computers/web crawlers are provisioned; imported data is processed locally and no external AI provider calls are made.
