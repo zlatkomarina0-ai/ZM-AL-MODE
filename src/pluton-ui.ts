@@ -1,5 +1,5 @@
 import { DAMA_TREF_MAX_SOURCES, inspectDamaTrefInput, validateDamaTrefSourceUrl } from './pluton-dama-tref';
-import { countJoker2Bands, JOKER2_BANDS, JOKER2_GROUPS, JOKER2_TOTAL_CHIEFS, JOKER2_TOTAL_POSITIONS, JOKER2_TOTAL_WORKERS, JOKER2_TEAM_COUNT, scanMatchCoefficients } from './pluton-joker2';
+import { countJoker2Bands, JOKER2_BANDS, JOKER2_GROUPS, JOKER2_TOTAL_CHIEFS, JOKER2_TOTAL_PLANNED_WORKERS, JOKER2_TOTAL_POSITIONS, JOKER2_TOTAL_WORKERS, JOKER2_TEAM_COUNT, scanMatchCoefficients } from './pluton-joker2';
 import {
   createPikovaProject,
   createPikovaState,
