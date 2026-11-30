@@ -29,11 +29,13 @@ The default is local/mock processing. No paid API fallback exists. Any future re
 ## Build checks
 GitHub Actions runs the PLUTON unit tests (`npm run test:pluton`) and `npm run build` for pull requests. The separate Pages workflow deploys the static site from `main`. The scheduled workflow also runs the local processor tests before processing the bulletin.
 
-## JOKER 2 parallel line
-- Added a local coefficient classifier with five non-overlapping bands: [2,5), [5,10), [10,20), [20,30], and >30.
-- The target is 500,000 logical workers per band (2,500,000 total), with the AS KARO equipment targets inherited: PLUTON CODE ♠, 1,000 web sources per worker, and a shared target of 200 million computers.
-- The PLUTON UI can classify coefficients from imported match tasks, show band counts and export a CSV report.
-- These are logical architecture targets only. No live workers/computers/web crawlers are provisioned; no external AI provider calls are made.
+## JOKER 2 parallel line — ten-group / 100-team structure
+- Defined 100 operational logical teams, one chief per team, and ten groups of ten workers per team: 10,000 planned workers plus 100 chiefs = 10,100 total positions.
+- Group 1 handles coefficient exactly 2; Group 2 handles values >2 and <5; Group 3 handles [5,10); Group 4 handles [10,20); Group 5 handles [20,30]; Group 6 handles >30. Values below 2, non-numeric values, NaN, and infinities are excluded.
+- Group 7 collects/tracks available input data; Group 8 normalizes team data; Group 9 organizes match data; Group 10 merges, checks, and reports results. Each team chief coordinates the ten groups and submits the checked report.
+- Parliament allocation: 100 votes × 1% = 100%.
+- The PLUTON UI displays the ten group responsibilities, the architecture totals, coefficient-band counts, and CSV export.
+- These are logical architecture targets only. No live workers/computers/web crawlers are provisioned; imported data is processed locally and no external AI provider calls are made.
 - Design details: `docs/joker-2-coefficient-line.md`.
 
 
