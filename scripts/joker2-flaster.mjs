@@ -62,7 +62,18 @@ export async function fetchConfiguredSource(rawUrl, { allowedHosts, fetchImpl = 
       try { parsed = JSON.parse(body); } catch { throw new Error('Source claims JSON but returned invalid JSON.'); }
       matches = normalizeRecords(parsed);
     } else {
-      matches = parseSportLifeText(body);
+      const textBody = type.includes('html')
+        ? body.replace(/<\\s*br\\s*\\/?\\s*>/gi, '\\n')
+            .replace(/<\\s*\\/(?:div|p|li|tr|h[1-6])\\s*>/gi, '\\n')
+            .replace(/<[^>]*>/g, ' ')
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/&amp;/gi, '&')
+            .replace(/&lt;/gi, '<')
+            .replace(/&gt;/gi, '>')
+            .replace(/&#39;|&apos;/gi, "'")
+            .replace(/&quot;/gi, '"')
+        : body;
+      matches = parseSportLifeText(textBody);
     }
     return {
       source: url.origin + url.pathname,
