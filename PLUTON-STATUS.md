@@ -32,7 +32,7 @@ GitHub Actions runs the PLUTON unit tests (`npm run test:pluton`) and `npm run b
 ## JOKER 2 parallel line — ten-group / 100-team structure
 - Defined 100 operational logical teams, one chief per team, and ten groups of ten workers per team: 10,000 planned workers plus 100 chiefs = 10,100 total positions.
 - Group 1 handles coefficient exactly 2; Group 2 handles values >2 and <5; Group 3 handles [5,10); Group 4 handles [10,20); Group 5 handles [20,30]; Group 6 handles >30. Values below 2, non-numeric values, NaN, and infinities are excluded.
-- Group 7 collects/tracks available input data; Group 8 normalizes team data; Group 9 organizes match data; Group 10 merges, checks, and reports results. Each team chief coordinates the ten groups and submits the checked report.
+- Group 7 is the 10-worker FLASTER attached to each team to dig/search for available data from configured sources; Group 8 normalizes team data; Group 9 organizes match data; Group 10 merges, checks, and reports results. Each team chief coordinates the ten groups and submits the checked report.
 - Parliament allocation: 100 votes × 1% = 100%.
 - The PLUTON UI displays the ten group responsibilities, the architecture totals, coefficient-band counts, and CSV export.
 - These are logical architecture targets only. No live workers/computers/web crawlers are provisioned; imported data is processed locally and no external AI provider calls are made.
