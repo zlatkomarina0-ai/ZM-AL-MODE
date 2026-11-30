@@ -1,59 +1,50 @@
-# JOKER 2 — структура на линијата и задачи
+# JOKER 2 — 100-team coefficient and data-processing line
 
-JOKER 2 е паралелна линија во системот ZLATKO AI MODE. Овој документ ја дефинира планираната организација на тимовите и распределбата на задачите. Бројките се архитектонски цели, а не доказ дека толку работници или компјутери работат во живо.
+JOKER 2 is a parallel line in ZLATKO AI MODE. It has a planned organization of 100 operational teams. Each team has one chief and ten groups of ten logical workers. The numbers describe the design; they do not mean that separate workers, computers, crawlers, or autonomous agents are already running.
 
-## Структура
+## System totals
 
-- Оперативни AI-тимови: 100.
-- Шефови во секој тим: 1.
-- Групи во секој тим: 10.
-- Работници во секоја група: 10.
-- Работници во еден тим: 100.
-- Вкупно шефови: 100.
-- Вкупно работници: 10.000.
-- Вкупно позиции со шефовите: 10.100.
-- Гласови во Парламентот: 100.
-- Вредност на еден глас: 1%.
-- Вкупна вредност на гласовите: 100%.
+- Operational AI teams: 100.
+- Chiefs per team: 1.
+- Groups per team: 10.
+- Workers per group: 10.
+- Workers per team: 100.
+- Total chiefs: 100.
+- Total workers: 10,000.
+- Total positions including chiefs: 10,100.
+- Parliament votes: 100.
+- Value per vote: 1%.
+- Total vote allocation: 100%.
 
-## Десетте групи во секој тим
+## Ten groups and their responsibilities in each team
 
-1. **Група 1 — собирање и следење на податоци (10 работници).** Работи како постојан собирач поврзан со тимот: ги презема и евидентира сите достапни податоци од овластените влезови и извори, бележи од каде дошле и кога се примени, открива недостасувачки податоци и ги испраќа до соодветните групи. Не заобиколува пристапни ограничувања и не претпоставува дека има активен веб-пристап ако не е конфигуриран.
+1. **Group 1 — exact coefficient 2 (10 workers).** Handles coefficient exactly equal to 2 as its own boundary category so it is not double-counted.
+2. **Group 2 — coefficient greater than 2 and less than 5 (10 workers).** Classifies values in (2, 5).
+3. **Group 3 — coefficient from 5 to less than 10 (10 workers).** Classifies values in [5, 10).
+4. **Group 4 — coefficient from 10 to less than 20 (10 workers).** Classifies values in [10, 20).
+5. **Group 5 — coefficient from 20 through 30 (10 workers).** Classifies values in [20, 30], including exactly 20 and exactly 30.
+6. **Group 6 — coefficient greater than 30 (10 workers).** Classifies values strictly above 30.
+7. **Group 7 — data collection and tracking (10 workers).** Receives data from configured/imported inputs, records source and available timestamps, identifies missing fields, and routes data to relevant groups. It does not claim to crawl websites unless a real, approved connector is configured.
+8. **Group 8 — team data (10 workers).** Normalizes team names and identifiers, matches equivalent team records, and flags duplicates or inconsistent data.
+9. **Group 9 — match data (10 workers).** Organizes match identifiers, home/away teams, dates/times, and available markets/coefficients. It does not invent missing match data.
+10. **Group 10 — processing and control (10 workers).** Combines outputs, checks completeness and duplicates, verifies coefficient boundaries, excludes invalid values, and prepares a report for the team chief.
 
-2. **Група 2 — коефициенти од 2 до под 5 (10 работници).** Ги прима валидните коефициенти во опсегот 2 ≤ коефициент < 5, ги проверува форматот и дупликатите и ги означува записите за извештајот.
+## Team chief
 
-3. **Група 3 — коефициенти од 5 до под 10 (10 работници).** Обработува 5 ≤ коефициент < 10 и ги евидентира резултатите во соодветната категорија.
+Each chief coordinates the ten groups, assigns work, tracks completion, reviews conflicts and missing data, prevents duplicate counting, and sends the checked report to the central system/Parliament. A task with missing input must be marked incomplete rather than falsely marked successful.
 
-4. **Група 4 — коефициенти од 10 до под 20 (10 работници).** Обработува 10 ≤ коефициент < 20 и ги евидентира резултатите во соодветната категорија.
+## Coefficient boundaries
 
-5. **Група 5 — коефициенти од 20 до 30, вклучително (10 работници).** Обработува 20 ≤ коефициент ≤ 30. Коефициент точно 20 и точно 30 остануваат во оваа група.
+- Exactly 2 → Group 1.
+- Greater than 2 and less than 5 → Group 2.
+- Exactly 5 and less than 10 → Group 3.
+- Exactly 10 and less than 20 → Group 4.
+- From 20 through 30, inclusive → Group 5.
+- Greater than 30 → Group 6.
+- Values below 2, non-numeric values, NaN, and positive/negative infinity are excluded.
 
-6. **Група 6 — коефициенти над 30 (10 работници).** Обработува коефициенти > 30. Не ги меша со опсегот 20–30.
+The original wording “up to 2” and “2 to 5” overlaps at 2. For implementation, this specification assigns exactly 2 to Group 1 and uses greater than 2 for Group 2, preventing double-counting while retaining the rule that values below 2 are excluded.
 
-7. **Група 7 — проверка на целосноста на податоците (10 работници).** Ги споредува податоците што пристигнуваат од сите извори и групи, бара пропуштени записи, дупликати, несовпаѓања и застарени податоци и создава список на проблеми за шефот. Ова е контролна група за прибирање податоци, не посебен коефициентен опсег.
+## Implementation status and cost
 
-8. **Група 8 — податоци за тимовите (10 работници).** Ги нормализира имињата на тимовите, идентификаторите и другите достапни информации за тимовите; усогласува различни записи за истиот тим и ги предава проверените податоци на групите што ги обработуваат натпреварите.
-
-9. **Група 9 — податоци за натпреварите (10 работници).** Ги евидентира натпреварите, учесниците, датумите и времињата и достапните пазарни/коефициентни податоци. Проверува дали натпреварот е дуплиран или недостигаат задолжителни полиња. Не измислува податоци што не се достапни.
-
-10. **Група 10 — обработка, вкрстена проверка и извештај (10 работници).** Ги спојува проверените податоци од групите 1–9, ја проверува усогласеноста на записите и границите на коефициентите, ги исклучува невалидните записи и подготвува стандарден извештај за шефот на тимот.
-
-## Задачи на шефот на тимот
-
-Шефот координира 10 групи, ги распределува задачите, следи дали секоја група го доставила својот резултат, решава или означува конфликти, спречува двојно броење и ја испраќа конечната проверена содржина кон централниот систем/Парламентот. Шефот не смее да означи задача како завршена ако недостигаат податоци; треба да ја пријави како нецелосна.
-
-## Правила за коефициенти
-
-- Коефициент точно 2 → група 2 (првиот валиден опсег).
-- 2 < коефициент < 5 → група 2.
-- 5 ≤ коефициент < 10 → група 3.
-- 10 ≤ коефициент < 20 → група 4.
-- 20 ≤ коефициент ≤ 30 → група 5.
-- Коефициент > 30 → група 6.
-- Коефициенти под 2, не-нумерички вредности, NaN и позитивна/негативна бесконечност се исклучуваат.
-
-**Забелешка за границата:** за да нема преклопување, коефициент точно 2 е во првиот валиден коефициентен опсег (група 2); не постои посебен опсег за вредности под 2. Ова ја задржува претходно дефинираната политика за исклучување вредности под 2.
-
-## Технички статус
-
-Ова е дефиниција на организациската логика. Таа сама по себе не создава 10.000 активни работници, веб-краулери или компјутери. Тековната локална имплементација класифицира увезени податоци; не треба да се тврди дека собира податоци од надворешни извори или повикува надворешен AI-провајдер ако тоа не е реално конфигурирано и проверено.
+The current PLUTON UI imports match data and classifies coefficients locally. It does not automatically fetch live SportLife data, provision 10,000 independent workers, or call an external AI provider. The architecture is designed to run in local mode without provider API charges; this does not imply that any external infrastructure is deployed.
