@@ -64,7 +64,7 @@ export async function fetchConfiguredSource(rawUrl, { allowedHosts, fetchImpl = 
     } else {
       const textBody = type.includes('html')
         ? body.replace(/<\s*br\s*\/?\s*>/gi, '\n')
-            .replace(/<\s*\\/(?:div|p|li|tr|h[1-6])\s*>/gi, '\n')
+            .replace(/<\s*\/(?:div|p|li|tr|h[1-6])\s*>/gi, '\n')
             .replace(/<[^>]*>/g, ' ')
             .replace(/&nbsp;/gi, ' ')
             .replace(/&amp;/gi, '&')
