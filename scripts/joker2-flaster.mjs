@@ -7,7 +7,7 @@ const MAX_SOURCE_BYTES = 2_000_000;
 const TIMEOUT_MS = 12_000;
 
 export function parseSourceList(raw = '') {
-  return String(raw).split(/[\\n,;]/).map(value => value.trim()).filter(Boolean);
+  return String(raw).split(/[\n,;]/).map(value => value.trim()).filter(Boolean);
 }
 
 export function validateSourceUrl(raw, allowedHosts) {
