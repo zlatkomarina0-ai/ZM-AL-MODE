@@ -64,12 +64,15 @@ test('scans supported match fields and numeric-string odds while ignoring malfor
     { matchId: 'M-4', odds: { home: 8 } },
   ]);
 
-  assert.equal(rows.length, 5);
-  assert.deepEqual(rows.map(row => row.bandId), ['exact-2', '2-5', '5-10', '20-30', '30-plus']);
+  assert.equal(rows.length, 6);
+  assert.deepEqual(rows.map(row => row.bandId), [
+    'exact-2', '2-5', '5-10', '20-30', '30-plus', '30-plus',
+  ]);
   assert.equal(rows[2].coefficient, 5);
-  assert.equal(rows[4].matchId, 'M-2');
-  assert.equal(rows[4].homeTeam, 'Gamma');
-  assert.equal(rows[4].awayTeam, 'Delta');
+  assert.equal(rows[4].matchId, 'M-1');
+  assert.equal(rows[5].matchId, 'M-2');
+  assert.equal(rows[5].homeTeam, 'Gamma');
+  assert.equal(rows[5].awayTeam, 'Delta');
 });
 
 test('counts every coefficient group and returns zero for empty groups', () => {
