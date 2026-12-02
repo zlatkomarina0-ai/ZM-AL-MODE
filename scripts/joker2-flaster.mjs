@@ -1,10 +1,29 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { mkdir, readFile, writeFile, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { parseSportLifeText } from './pluton-scheduled.mjs';
 
 const MAX_SOURCE_BYTES = 2_000_000;
 const TIMEOUT_MS = 12_000;
+const execFileAsync = promisify(execFile);
+
+async function convertPdfToText(bytes) {
+  const dir = await mkdtemp(join(tmpdir(), 'joker2-pdf-'));
+  const input = join(dir, 'source.pdf');
+  try {
+    await writeFile(input, bytes);
+    const { stdout } = await execFileAsync('pdftotext', ['-layout', '-enc', 'UTF-8', input, '-'], { timeout: TIMEOUT_MS, maxBuffer: MAX_SOURCE_BYTES * 4 });
+    return stdout;
+  } catch (error) {
+    if (error && error.code === 'ENOENT') throw new Error('PDF extraction tool pdftotext is unavailable.');
+    throw new Error('Could not extract text from PDF source.');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
 
 export function parseSourceList(raw = '') {
   return String(raw).split(/[\n,;]/).map(value => value.trim()).filter(Boolean);
@@ -38,7 +57,7 @@ function normalizeRecords(payload) {
   })).filter(row => row.homeTeam.trim() && row.awayTeam.trim());
 }
 
-export async function fetchConfiguredSource(rawUrl, { allowedHosts, fetchImpl = fetch, now = () => new Date() } = {}) {
+export async function fetchConfiguredSource(rawUrl, { allowedHosts, fetchImpl = fetch, now = () => new Date(), pdfToText = convertPdfToText } = {}) {
   const url = validateSourceUrl(rawUrl, allowedHosts ?? new Set());
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -51,29 +70,39 @@ export async function fetchConfiguredSource(rawUrl, { allowedHosts, fetchImpl = 
     });
     if (!response.ok) throw new Error('Source returned HTTP ' + response.status + '.');
     const type = (response.headers.get('content-type') ?? '').toLowerCase();
-    if (!(type.includes('json') || type.startsWith('text/'))) throw new Error('Unsupported source content type.');
+    const isPdf = type.includes('application/pdf') || url.pathname.toLowerCase().endsWith('.pdf');
+    if (!(type.includes('json') || type.startsWith('text/') || isPdf)) throw new Error('Unsupported source content type.');
     const declaredLength = Number(response.headers.get('content-length') ?? 0);
     if (declaredLength > MAX_SOURCE_BYTES) throw new Error('Source response exceeds 2 MB limit.');
-    const body = await response.text();
-    if (Buffer.byteLength(body, 'utf8') > MAX_SOURCE_BYTES) throw new Error('Source response exceeds 2 MB limit.');
     let matches = [];
-    if (type.includes('json')) {
-      let parsed;
-      try { parsed = JSON.parse(body); } catch { throw new Error('Source claims JSON but returned invalid JSON.'); }
-      matches = normalizeRecords(parsed);
+    if (isPdf) {
+      const bytes = Buffer.from(await response.arrayBuffer());
+      if (bytes.byteLength > MAX_SOURCE_BYTES) throw new Error('Source response exceeds 2 MB limit.');
+      if (bytes.length < 5 || bytes.subarray(0, 5).toString('ascii') !== '%PDF-') throw new Error('Source claims PDF but returned invalid PDF data.');
+      const extracted = await pdfToText(bytes);
+      if (Buffer.byteLength(extracted, 'utf8') > MAX_SOURCE_BYTES * 4) throw new Error('Extracted PDF text exceeds processing limit.');
+      matches = parseSportLifeText(extracted);
     } else {
-      const textBody = type.includes('html')
-        ? body.replace(/<\s*br\s*\/?\s*>/gi, '\n')
-            .replace(/<\s*\/(?:div|p|li|tr|h[1-6])\s*>/gi, '\n')
-            .replace(/<[^>]*>/g, ' ')
-            .replace(/&nbsp;/gi, ' ')
-            .replace(/&amp;/gi, '&')
-            .replace(/&lt;/gi, '<')
-            .replace(/&gt;/gi, '>')
-            .replace(/&#39;|&apos;/gi, "'")
-            .replace(/&quot;/gi, '"')
-        : body;
-      matches = parseSportLifeText(textBody);
+      const body = await response.text();
+      if (Buffer.byteLength(body, 'utf8') > MAX_SOURCE_BYTES) throw new Error('Source response exceeds 2 MB limit.');
+      if (type.includes('json')) {
+        let parsed;
+        try { parsed = JSON.parse(body); } catch { throw new Error('Source claims JSON but returned invalid JSON.'); }
+        matches = normalizeRecords(parsed);
+      } else {
+        const textBody = type.includes('html')
+          ? body.replace(/<\s*br\s*\/?\s*>/gi, '\n')
+              .replace(/<\s*\/(?:div|p|li|tr|h[1-6])\s*>/gi, '\n')
+              .replace(/<[^>]*>/g, ' ')
+              .replace(/&nbsp;/gi, ' ')
+              .replace(/&amp;/gi, '&')
+              .replace(/&lt;/gi, '<')
+              .replace(/&gt;/gi, '>')
+              .replace(/&#39;|&apos;/gi, "'")
+              .replace(/&quot;/gi, '"')
+          : body;
+        matches = parseSportLifeText(textBody);
+      }
     }
     return {
       source: url.origin + url.pathname,
