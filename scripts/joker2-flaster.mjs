@@ -25,6 +25,49 @@ async function convertPdfToText(bytes) {
   }
 }
 
+// SportLife PDF tables commonly export each match as: day/time, code, home team,
+ // 1/X/2 odds, away team, then additional markets. Keep this parser separate from
+ // the legacy free-text parser so PDF layout differences do not change text inputs.
+export function parseSportLifePdfTable(text) {
+  const lines = String(text ?? '').split(/\\r?\\n/);
+  const matches = [];
+  let league = 'Непозната Лига';
+  let sport = 'Фудбал';
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim().replace(/\\s+/g, ' ');
+    if (!line) continue;
+    if (/Кошарка|Basketball/i.test(line)) sport = 'Кошарка';
+    else if (/Ракомет|Handball/i.test(line)) sport = 'Ракомет';
+    else if (/Тенис|Tennis/i.test(line)) sport = 'Тенис';
+    else if (/Хокеј|Hockey/i.test(line)) sport = 'Хокеј';
+
+    if (/league|liga|лига|cup|куп/i.test(line) && !/\\d{1,2}:\\d{2}/.test(line) && line.length < 100) {
+      league = line;
+      continue;
+    }
+
+    const row = line.match(/^(?:Пе|Са|Не|По|Pe|Sa|Ne|Po)\\s+(\\d{1,2}:\\d{2})\\s+(\\d{3,6})\\s+(.+?)\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\d+(?:[.,]\\d+)?)\\s+(.+?)(?:\\s+\\d+(?:[.,]\\d+)?(?:\\s|$))/i);
+    if (!row) continue;
+    const number = value => Number.parseFloat(value.replace(',', '.'));
+    const homeTeam = row[3].trim();
+    const awayTeam = row[7].trim();
+    if (!homeTeam || !awayTeam || /^\\d/.test(homeTeam) || /^\\d/.test(awayTeam)) continue;
+    matches.push({
+      matchId: row[2],
+      homeTeam,
+      awayTeam,
+      sport,
+      league,
+      liga: league,
+      vreme: row[1],
+      sifra: row[2],
+      odds: { home: number(row[4]), draw: number(row[5]), away: number(row[6]) },
+    });
+  }
+  return matches;
+}
+
 export function parseSourceList(raw = '') {
   return String(raw).split(/[\n,;]/).map(value => value.trim()).filter(Boolean);
 }
@@ -81,7 +124,7 @@ export async function fetchConfiguredSource(rawUrl, { allowedHosts, fetchImpl = 
       if (bytes.length < 5 || bytes.subarray(0, 5).toString('ascii') !== '%PDF-') throw new Error('Source claims PDF but returned invalid PDF data.');
       const extracted = await pdfToText(bytes);
       if (Buffer.byteLength(extracted, 'utf8') > MAX_SOURCE_BYTES * 4) throw new Error('Extracted PDF text exceeds processing limit.');
-      matches = parseSportLifeText(extracted);
+      matches = parseSportLifeText(extracted);\n      if (!matches.length) matches = parseSportLifePdfTable(extracted);
     } else {
       const body = await response.text();
       if (Buffer.byteLength(body, 'utf8') > MAX_SOURCE_BYTES) throw new Error('Source response exceeds 2 MB limit.');
