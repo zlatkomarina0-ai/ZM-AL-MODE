@@ -124,7 +124,8 @@ export async function fetchConfiguredSource(rawUrl, { allowedHosts, fetchImpl = 
       if (bytes.length < 5 || bytes.subarray(0, 5).toString('ascii') !== '%PDF-') throw new Error('Source claims PDF but returned invalid PDF data.');
       const extracted = await pdfToText(bytes);
       if (Buffer.byteLength(extracted, 'utf8') > MAX_SOURCE_BYTES * 4) throw new Error('Extracted PDF text exceeds processing limit.');
-      matches = parseSportLifeText(extracted);\n      if (!matches.length) matches = parseSportLifePdfTable(extracted);
+      matches = parseSportLifeText(extracted);
+      if (!matches.length) matches = parseSportLifePdfTable(extracted);
     } else {
       const body = await response.text();
       if (Buffer.byteLength(body, 'utf8') > MAX_SOURCE_BYTES) throw new Error('Source response exceeds 2 MB limit.');
