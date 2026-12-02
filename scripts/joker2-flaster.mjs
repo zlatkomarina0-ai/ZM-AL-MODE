@@ -29,30 +29,30 @@ async function convertPdfToText(bytes) {
 // 1/X/2 odds, away team, then additional markets. Keep this parser separate from
 // the legacy free-text parser so PDF layout differences do not change text inputs.
 export function parseSportLifePdfTable(text) {
-  const lines = String(text ?? '').split(/\\r?\\n/);
+  const lines = String(text ?? '').split(/\r?\n/);
   const matches = [];
   let league = 'Непозната Лига';
   let sport = 'Фудбал';
 
   for (const rawLine of lines) {
-    const line = rawLine.trim().replace(/\\s+/g, ' ');
+    const line = rawLine.trim().replace(/\s+/g, ' ');
     if (!line) continue;
     if (/Кошарка|Basketball/i.test(line)) sport = 'Кошарка';
     else if (/Ракомет|Handball/i.test(line)) sport = 'Ракомет';
     else if (/Тенис|Tennis/i.test(line)) sport = 'Тенис';
     else if (/Хокеј|Hockey/i.test(line)) sport = 'Хокеј';
 
-    if (/league|liga|лига|cup|куп/i.test(line) && !/\\d{1,2}:\\d{2}/.test(line) && line.length < 100) {
+    if (/league|liga|лига|cup|куп/i.test(line) && !/\d{1,2}:\d{2}/.test(line) && line.length < 100) {
       league = line;
       continue;
     }
 
-    const row = line.match(/^(?:Пе|Са|Не|По|Pe|Sa|Ne|Po)\\s+(\\d{1,2}:\\d{2})\\s+(\\d{3,6})\\s+(.+?)\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\d+(?:[.,]\\d+)?)\\s+(.+?)(?:\\s+\\d+(?:[.,]\\d+)?(?:\\s|$))/i);
+    const row = line.match(/^(?:Пе|Са|Не|По|Pe|Sa|Ne|Po)\s+(\d{1,2}:\d{2})\s+(\d{3,6})\s+(.+?)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s+(.+?)(?:\s+\d+(?:[.,]\d+)?(?:\s|$))/i);
     if (!row) continue;
     const number = value => Number.parseFloat(value.replace(',', '.'));
     const homeTeam = row[3].trim();
     const awayTeam = row[7].trim();
-    if (!homeTeam || !awayTeam || /^\\d/.test(homeTeam) || /^\\d/.test(awayTeam)) continue;
+    if (!homeTeam || !awayTeam || /^\d/.test(homeTeam) || /^\d/.test(awayTeam)) continue;
     matches.push({
       matchId: row[2],
       homeTeam,
