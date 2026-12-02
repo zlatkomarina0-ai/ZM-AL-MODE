@@ -7,7 +7,7 @@ const MAX_SOURCE_BYTES = 2_000_000;
 const TIMEOUT_MS = 12_000;
 
 export function parseSourceList(raw = '') {
-  return String(raw).split(/[\\n,;]/).map(value => value.trim()).filter(Boolean);
+  return String(raw).split(/[\n,;]/).map(value => value.trim()).filter(Boolean);
 }
 
 export function validateSourceUrl(raw, allowedHosts) {
@@ -63,8 +63,8 @@ export async function fetchConfiguredSource(rawUrl, { allowedHosts, fetchImpl = 
       matches = normalizeRecords(parsed);
     } else {
       const textBody = type.includes('html')
-        ? body.replace(/<\\s*br\\s*\\/?\\s*>/gi, '\\n')
-            .replace(/<\\s*\\/(?:div|p|li|tr|h[1-6])\\s*>/gi, '\\n')
+        ? body.replace(/<\s*br\s*\/?\s*>/gi, '\n')
+            .replace(/<\s*\/(?:div|p|li|tr|h[1-6])\s*>/gi, '\n')
             .replace(/<[^>]*>/g, ' ')
             .replace(/&nbsp;/gi, ' ')
             .replace(/&amp;/gi, '&')
@@ -94,7 +94,7 @@ export async function runFlaster({ env = process.env, outputDir = env.JOKER2_OUT
   if (!urls.length) {
     const report = { status: 'skipped_no_sources', fetchedAt: now().toISOString(), message: 'Set JOKER2_SOURCE_URLS and JOKER2_ALLOWED_HOSTS to enable the FLASTER. No sources were contacted.', sources: [], matches: [] };
     await mkdir(resolve(outputDir), { recursive: true });
-    await writeFile(resolve(outputDir, 'flaster-report.json'), JSON.stringify(report, null, 2) + '\\n');
+    await writeFile(resolve(outputDir, 'flaster-report.json'), JSON.stringify(report, null, 2) + '\n');
     return report;
   }
   if (!allowedHosts.size) throw new Error('JOKER2_ALLOWED_HOSTS must explicitly allow every configured source host.');
@@ -122,7 +122,7 @@ export async function runFlaster({ env = process.env, outputDir = env.JOKER2_OUT
     matches,
   };
   await mkdir(resolve(outputDir), { recursive: true });
-  await writeFile(resolve(outputDir, 'flaster-report.json'), JSON.stringify(report, null, 2) + '\\n');
+  await writeFile(resolve(outputDir, 'flaster-report.json'), JSON.stringify(report, null, 2) + '\n');
   return report;
 }
 
