@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchConfiguredSource } from './joker2-flaster.mjs';
+import { fetchConfiguredSource, parseSportLifePdfTable } from './joker2-flaster.mjs';
 
 test('extracts SportLife-style text from a bounded PDF response', async () => {
   const pdfBytes = Buffer.from('%PDF-1.7\nmock pdf bytes');
@@ -26,4 +26,22 @@ test('rejects a PDF URL returning non-PDF bytes', async () => {
     fetchImpl: async () => new Response('not a pdf', { status: 200, headers: { 'content-type': 'application/pdf' } }),
     pdfToText: async () => '',
   }), /invalid PDF data/);
+});
+
+test('parses a table-shaped SportLife PDF row with time, code, teams and 1-X-2 odds', () => {
+  const text = [
+    'England Premier League',
+    'Sa 18:00 12345 Arsenal 2.10 3.20 3.50 Chelsea 1.80 2.00',
+    'Ne 20:45 12346 Real Madrid 1.65 3.80 5.20 Valencia 1.90 1.95',
+  ].join('\\n');
+  const matches = parseSportLifePdfTable(text);
+  assert.equal(matches.length, 2);
+  assert.deepEqual(matches.map(match => [match.matchId, match.homeTeam, match.awayTeam]), [
+    ['12345', 'Arsenal', 'Chelsea'],
+    ['12346', 'Real Madrid', 'Valencia'],
+  ]);
+  assert.equal(matches[0].odds.home, 2.1);
+  assert.equal(matches[0].odds.draw, 3.2);
+  assert.equal(matches[0].odds.away, 3.5);
+  assert.equal(matches[0].vreme, '18:00');
 });
