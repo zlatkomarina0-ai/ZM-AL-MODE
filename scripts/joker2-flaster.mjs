@@ -26,8 +26,8 @@ async function convertPdfToText(bytes) {
 }
 
 // SportLife PDF tables commonly export each match as: day/time, code, home team,
- // 1/X/2 odds, away team, then additional markets. Keep this parser separate from
- // the legacy free-text parser so PDF layout differences do not change text inputs.
+// 1/X/2 odds, away team, then additional markets. Keep this parser separate from
+// the legacy free-text parser so PDF layout differences do not change text inputs.
 export function parseSportLifePdfTable(text) {
   const lines = String(text ?? '').split(/\\r?\\n/);
   const matches = [];
