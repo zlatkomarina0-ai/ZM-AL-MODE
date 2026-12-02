@@ -33,7 +33,7 @@ test('parses a table-shaped SportLife PDF row with time, code, teams and 1-X-2 o
     'England Premier League',
     'Sa 18:00 12345 Arsenal 2.10 3.20 3.50 Chelsea 1.80 2.00',
     'Ne 20:45 12346 Real Madrid 1.65 3.80 5.20 Valencia 1.90 1.95',
-  ].join('\\n');
+  ].join('\n');
   const matches = parseSportLifePdfTable(text);
   assert.equal(matches.length, 2);
   assert.deepEqual(matches.map(match => [match.matchId, match.homeTeam, match.awayTeam]), [
