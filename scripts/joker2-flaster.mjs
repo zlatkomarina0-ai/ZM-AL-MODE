@@ -47,12 +47,27 @@ export function parseSportLifePdfTable(text) {
       continue;
     }
 
-    const row = line.match(/^(?:Пе|Са|Не|По|Pe|Sa|Ne|Po)\s+(\d{1,2}:\d{2})\s+(\d{3,6})\s+(.+?)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s+(.+?)(?:\s+\d+(?:[.,]\d+)?(?:\s|$))/i);
-    if (!row) continue;
     const number = value => Number.parseFloat(value.replace(',', '.'));
+    // Actual SportLife table layout: league code, time, event code, Home – Away, then 1/X/2.
+    const tableRow = line.match(/^([A-ZА-Я]{2,5})\\s+(?:Пе\\s+|Са\\s+|Не\\s+|По\\s+|Pe\\s+|Sa\\s+|Ne\\s+|Po\\s+)?(\\d{1,2}:\\d{2})\\s+(\\d{3,6})\\s+(.+?)\\s+[–—]\\s+(.+?)\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\d+(?:[.,]\\d+)?)(?:\\s|$)/i);
+    if (tableRow) {
+      const homeTeam = tableRow[4].trim();
+      const awayTeam = tableRow[5].trim();
+      if (homeTeam && awayTeam) {
+        matches.push({
+          matchId: tableRow[3], homeTeam, awayTeam, sport,
+          league: tableRow[1], liga: tableRow[1],
+          vreme: tableRow[2], sifra: tableRow[3],
+          odds: { home: number(tableRow[6]), draw: number(tableRow[7]), away: number(tableRow[8]) },
+        });
+        continue;
+      }
+    }
+    const row = line.match(/^(?:Пе|Са|Не|По|Pe|Sa|Ne|Po)\\s+(\\d{1,2}:\\d{2})\\s+(\\d{3,6})\\s+(.+?)\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\d+(?:[.,]\\d+)?)\\s+(.+?)(?:\\s+\\d+(?:[.,]\\d+)?(?:\\s|$))/i);
+    if (!row) continue;
     const homeTeam = row[3].trim();
     const awayTeam = row[7].trim();
-    if (!homeTeam || !awayTeam || /^\d/.test(homeTeam) || /^\d/.test(awayTeam)) continue;
+    if (!homeTeam || !awayTeam || /^\\d/.test(homeTeam) || /^\\d/.test(awayTeam)) continue;
     matches.push({
       matchId: row[2],
       homeTeam,
