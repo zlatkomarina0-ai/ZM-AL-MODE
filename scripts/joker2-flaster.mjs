@@ -1,13 +1,90 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { mkdir, readFile, writeFile, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { parseSportLifeText } from './pluton-scheduled.mjs';
 
 const MAX_SOURCE_BYTES = 2_000_000;
 const TIMEOUT_MS = 12_000;
+const execFileAsync = promisify(execFile);
+
+async function convertPdfToText(bytes) {
+  const dir = await mkdtemp(join(tmpdir(), 'joker2-pdf-'));
+  const input = join(dir, 'source.pdf');
+  try {
+    await writeFile(input, bytes);
+    const { stdout } = await execFileAsync('pdftotext', ['-layout', '-enc', 'UTF-8', input, '-'], { timeout: TIMEOUT_MS, maxBuffer: MAX_SOURCE_BYTES * 4 });
+    return stdout;
+  } catch (error) {
+    if (error && error.code === 'ENOENT') throw new Error('PDF extraction tool pdftotext is unavailable.');
+    throw new Error('Could not extract text from PDF source.');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+// SportLife PDF tables commonly export each match as: day/time, code, home team,
+// 1/X/2 odds, away team, then additional markets. Keep this parser separate from
+// the legacy free-text parser so PDF layout differences do not change text inputs.
+export function parseSportLifePdfTable(text) {
+  const lines = String(text ?? '').split(/\r?\n/);
+  const matches = [];
+  let league = 'Непозната Лига';
+  let sport = 'Фудбал';
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim().replace(/\s+/g, ' ');
+    if (!line) continue;
+    if (/Кошарка|Basketball/i.test(line)) sport = 'Кошарка';
+    else if (/Ракомет|Handball/i.test(line)) sport = 'Ракомет';
+    else if (/Тенис|Tennis/i.test(line)) sport = 'Тенис';
+    else if (/Хокеј|Hockey/i.test(line)) sport = 'Хокеј';
+
+    if (/league|liga|лига|cup|куп/i.test(line) && !/\d{1,2}:\d{2}/.test(line) && line.length < 100) {
+      league = line;
+      continue;
+    }
+
+    const number = value => Number.parseFloat(value.replace(',', '.'));
+    // Actual SportLife table layout: league code, time, event code, Home – Away, then 1/X/2.
+    const tableRow = line.match(/^([A-ZА-Я]{2,5}(?:\s+[A-ZА-Я]{1,5})?)\s+(?:Пе\s+|Са\s+|Не\s+|По\s+|Pe\s+|Sa\s+|Ne\s+|Po\s+)?(\d{1,2}:\d{2})\s+(\d{3,6})\s+(.+?)\s+[–—]\s+(.+?)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)(?:\s|$)/i);
+    if (tableRow) {
+      const homeTeam = tableRow[4].trim();
+      const awayTeam = tableRow[5].trim();
+      if (homeTeam && awayTeam) {
+        matches.push({
+          matchId: tableRow[3], homeTeam, awayTeam, sport,
+          league: tableRow[1], liga: tableRow[1],
+          vreme: tableRow[2], sifra: tableRow[3],
+          odds: { home: number(tableRow[6]), draw: number(tableRow[7]), away: number(tableRow[8]) },
+        });
+        continue;
+      }
+    }
+    const row = line.match(/^(?:Пе|Са|Не|По|Pe|Sa|Ne|Po)\s+(\d{1,2}:\d{2})\s+(\d{3,6})\s+(.+?)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s+(.+?)(?:\s+\d+(?:[.,]\d+)?(?:\s|$))/i);
+    if (!row) continue;
+    const homeTeam = row[3].trim();
+    const awayTeam = row[7].trim();
+    if (!homeTeam || !awayTeam || /^\\d/.test(homeTeam) || /^\\d/.test(awayTeam)) continue;
+    matches.push({
+      matchId: row[2],
+      homeTeam,
+      awayTeam,
+      sport,
+      league,
+      liga: league,
+      vreme: row[1],
+      sifra: row[2],
+      odds: { home: number(row[4]), draw: number(row[5]), away: number(row[6]) },
+    });
+  }
+  return matches;
+}
 
 export function parseSourceList(raw = '') {
-  return String(raw).split(/[\\n,;]/).map(value => value.trim()).filter(Boolean);
+  return String(raw).split(/[\n,;]/).map(value => value.trim()).filter(Boolean);
 }
 
 export function validateSourceUrl(raw, allowedHosts) {
@@ -38,7 +115,7 @@ function normalizeRecords(payload) {
   })).filter(row => row.homeTeam.trim() && row.awayTeam.trim());
 }
 
-export async function fetchConfiguredSource(rawUrl, { allowedHosts, fetchImpl = fetch, now = () => new Date() } = {}) {
+export async function fetchConfiguredSource(rawUrl, { allowedHosts, fetchImpl = fetch, now = () => new Date(), pdfToText = convertPdfToText } = {}) {
   const url = validateSourceUrl(rawUrl, allowedHosts ?? new Set());
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -51,29 +128,40 @@ export async function fetchConfiguredSource(rawUrl, { allowedHosts, fetchImpl = 
     });
     if (!response.ok) throw new Error('Source returned HTTP ' + response.status + '.');
     const type = (response.headers.get('content-type') ?? '').toLowerCase();
-    if (!(type.includes('json') || type.startsWith('text/'))) throw new Error('Unsupported source content type.');
+    const isPdf = type.includes('application/pdf') || url.pathname.toLowerCase().endsWith('.pdf');
+    if (!(type.includes('json') || type.startsWith('text/') || isPdf)) throw new Error('Unsupported source content type.');
     const declaredLength = Number(response.headers.get('content-length') ?? 0);
     if (declaredLength > MAX_SOURCE_BYTES) throw new Error('Source response exceeds 2 MB limit.');
-    const body = await response.text();
-    if (Buffer.byteLength(body, 'utf8') > MAX_SOURCE_BYTES) throw new Error('Source response exceeds 2 MB limit.');
     let matches = [];
-    if (type.includes('json')) {
-      let parsed;
-      try { parsed = JSON.parse(body); } catch { throw new Error('Source claims JSON but returned invalid JSON.'); }
-      matches = normalizeRecords(parsed);
+    if (isPdf) {
+      const bytes = Buffer.from(await response.arrayBuffer());
+      if (bytes.byteLength > MAX_SOURCE_BYTES) throw new Error('Source response exceeds 2 MB limit.');
+      if (bytes.length < 5 || bytes.subarray(0, 5).toString('ascii') !== '%PDF-') throw new Error('Source claims PDF but returned invalid PDF data.');
+      const extracted = await pdfToText(bytes);
+      if (Buffer.byteLength(extracted, 'utf8') > MAX_SOURCE_BYTES * 4) throw new Error('Extracted PDF text exceeds processing limit.');
+      matches = parseSportLifeText(extracted);
+      if (!matches.length) matches = parseSportLifePdfTable(extracted);
     } else {
-      const textBody = type.includes('html')
-        ? body.replace(/<\\s*br\\s*\\/?\\s*>/gi, '\\n')
-            .replace(/<\\s*\\/(?:div|p|li|tr|h[1-6])\\s*>/gi, '\\n')
-            .replace(/<[^>]*>/g, ' ')
-            .replace(/&nbsp;/gi, ' ')
-            .replace(/&amp;/gi, '&')
-            .replace(/&lt;/gi, '<')
-            .replace(/&gt;/gi, '>')
-            .replace(/&#39;|&apos;/gi, "'")
-            .replace(/&quot;/gi, '"')
-        : body;
-      matches = parseSportLifeText(textBody);
+      const body = await response.text();
+      if (Buffer.byteLength(body, 'utf8') > MAX_SOURCE_BYTES) throw new Error('Source response exceeds 2 MB limit.');
+      if (type.includes('json')) {
+        let parsed;
+        try { parsed = JSON.parse(body); } catch { throw new Error('Source claims JSON but returned invalid JSON.'); }
+        matches = normalizeRecords(parsed);
+      } else {
+        const textBody = type.includes('html')
+          ? body.replace(/<\s*br\s*\/?\s*>/gi, '\n')
+              .replace(/<\s*\/(?:div|p|li|tr|h[1-6])\s*>/gi, '\n')
+              .replace(/<[^>]*>/g, ' ')
+              .replace(/&nbsp;/gi, ' ')
+              .replace(/&amp;/gi, '&')
+              .replace(/&lt;/gi, '<')
+              .replace(/&gt;/gi, '>')
+              .replace(/&#39;|&apos;/gi, "'")
+              .replace(/&quot;/gi, '"')
+          : body;
+        matches = parseSportLifeText(textBody);
+      }
     }
     return {
       source: url.origin + url.pathname,
@@ -94,7 +182,7 @@ export async function runFlaster({ env = process.env, outputDir = env.JOKER2_OUT
   if (!urls.length) {
     const report = { status: 'skipped_no_sources', fetchedAt: now().toISOString(), message: 'Set JOKER2_SOURCE_URLS and JOKER2_ALLOWED_HOSTS to enable the FLASTER. No sources were contacted.', sources: [], matches: [] };
     await mkdir(resolve(outputDir), { recursive: true });
-    await writeFile(resolve(outputDir, 'flaster-report.json'), JSON.stringify(report, null, 2) + '\\n');
+    await writeFile(resolve(outputDir, 'flaster-report.json'), JSON.stringify(report, null, 2) + '\n');
     return report;
   }
   if (!allowedHosts.size) throw new Error('JOKER2_ALLOWED_HOSTS must explicitly allow every configured source host.');
@@ -122,7 +210,7 @@ export async function runFlaster({ env = process.env, outputDir = env.JOKER2_OUT
     matches,
   };
   await mkdir(resolve(outputDir), { recursive: true });
-  await writeFile(resolve(outputDir, 'flaster-report.json'), JSON.stringify(report, null, 2) + '\\n');
+  await writeFile(resolve(outputDir, 'flaster-report.json'), JSON.stringify(report, null, 2) + '\n');
   return report;
 }
 

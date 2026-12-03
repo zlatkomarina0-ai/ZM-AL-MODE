@@ -19,6 +19,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Install PDF text extractor
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -48,7 +50,7 @@ jobs:
           JOKER2_ALLOWED_HOSTS: ${{ vars.JOKER2_ALLOWED_HOSTS }}
           JOKER2_OUTPUT_DIR: artifacts/joker2-flaster
         run: |
-          node --test scripts/joker2-flaster.test.mjs
+          node --test scripts/joker2-flaster.test.mjs scripts/joker2-flaster-html.test.mjs scripts/joker2-flaster-pdf.test.mjs
           node scripts/joker2-flaster.mjs
       - name: Upload FLASTER report
         if: always() && steps.guard.outputs.run_scan == 'true'
