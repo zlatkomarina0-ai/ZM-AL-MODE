@@ -32,7 +32,7 @@ test('parses the real SportLife PDF column order (league, time, code, teams, 1-X
   const text = [
     'AR SC 00:00 4232 Boca Juniors – Platense 1.58 3.45 5.80 3.20',
     'DK CU 20:00 2850 Lyngby – Nordsjaelland 4.50 4.00 1.57 2.12',
-  ].join('\\n');
+  ].join('\n');
   const matches = parseSportLifePdfTable(text);
   assert.equal(matches.length, 2);
   assert.deepEqual(matches.map(match => [match.matchId, match.homeTeam, match.awayTeam]), [
