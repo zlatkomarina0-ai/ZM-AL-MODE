@@ -49,7 +49,7 @@ export function parseSportLifePdfTable(text) {
 
     const number = value => Number.parseFloat(value.replace(',', '.'));
     // Actual SportLife table layout: league code, time, event code, Home – Away, then 1/X/2.
-    const tableRow = line.match(/^([A-ZА-Я]{2,5})\\s+(?:Пе\\s+|Са\\s+|Не\\s+|По\\s+|Pe\\s+|Sa\\s+|Ne\\s+|Po\\s+)?(\\d{1,2}:\\d{2})\\s+(\\d{3,6})\\s+(.+?)\\s+[–—]\\s+(.+?)\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\d+(?:[.,]\\d+)?)(?:\\s|$)/i);
+    const tableRow = line.match(/^([A-ZА-Я]{2,5}(?:\s+[A-ZА-Я]{1,5})?)\s+(?:Пе\s+|Са\s+|Не\s+|По\s+|Pe\s+|Sa\s+|Ne\s+|Po\s+)?(\d{1,2}:\d{2})\s+(\d{3,6})\s+(.+?)\s+[–—]\s+(.+?)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)(?:\s|$)/i);
     if (tableRow) {
       const homeTeam = tableRow[4].trim();
       const awayTeam = tableRow[5].trim();
@@ -63,7 +63,7 @@ export function parseSportLifePdfTable(text) {
         continue;
       }
     }
-    const row = line.match(/^(?:Пе|Са|Не|По|Pe|Sa|Ne|Po)\\s+(\\d{1,2}:\\d{2})\\s+(\\d{3,6})\\s+(.+?)\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\d+(?:[.,]\\d+)?)\\s+(.+?)(?:\\s+\\d+(?:[.,]\\d+)?(?:\\s|$))/i);
+    const row = line.match(/^(?:Пе|Са|Не|По|Pe|Sa|Ne|Po)\s+(\d{1,2}:\d{2})\s+(\d{3,6})\s+(.+?)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s+(.+?)(?:\s+\d+(?:[.,]\d+)?(?:\s|$))/i);
     if (!row) continue;
     const homeTeam = row[3].trim();
     const awayTeam = row[7].trim();
