@@ -28,6 +28,23 @@ test('rejects a PDF URL returning non-PDF bytes', async () => {
   }), /invalid PDF data/);
 });
 
+test('parses the real SportLife PDF column order (league, time, code, teams, 1-X-2)', () => {
+  const text = [
+    'AR SC 00:00 4232 Boca Juniors – Platense 1.58 3.45 5.80 3.20',
+    'DK CU 20:00 2850 Lyngby – Nordsjaelland 4.50 4.00 1.57 2.12',
+  ].join('\\n');
+  const matches = parseSportLifePdfTable(text);
+  assert.equal(matches.length, 2);
+  assert.deepEqual(matches.map(match => [match.matchId, match.homeTeam, match.awayTeam]), [
+    ['4232', 'Boca Juniors', 'Platense'],
+    ['2850', 'Lyngby', 'Nordsjaelland'],
+  ]);
+  assert.equal(matches[0].league, 'AR SC');
+  assert.equal(matches[0].odds.home, 1.58);
+  assert.equal(matches[0].odds.draw, 3.45);
+  assert.equal(matches[0].odds.away, 5.8);
+});
+
 test('parses a table-shaped SportLife PDF row with time, code, teams and 1-X-2 odds', () => {
   const text = [
     'England Premier League',
