@@ -347,66 +347,69 @@
         return { p1: (p1 / vkupno) * 100, pX: pX ? (pX / vkupno) * 100 : 0, p2: (p2 / vkupno) * 100 };
     }
 
-    document.getElementById('btnAnaliziraj').addEventListener('click', () => {
-        const mecevi = parsirajSportLife(document.getElementById('vnesBilten').value);
-        const kontejner = document.getElementById('rezultati'); kontejner.innerHTML = '';
-        
-        if(mecevi.length === 0) { 
-            kontejner.innerHTML = '<p style="color:var(--danger); text-align:center;">Не се пронајдени мечеви. Провери го текстот.</p>'; 
-            return; 
-        }
-        
-        let tableHTML = `
-            <div class="table-responsive">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Шифра</th>
-                            <th>Време</th>
-                            <th style="text-align:left;">Меч</th>
-                            <th>1</th>
-                            <th>X</th>
-                            <th>2</th>
-                            <th>ГГ</th>
-                            <th>2+</th>
-                            <th>Предлог</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-        `;
+    function podeliPoSema(mecevi) {
+        const sigurnaZona = [];
+        const rizicnaZona = [];
 
         mecevi.forEach((mec) => {
-            const proc = presmetajProcenti(mec.k1, mec.kx, mec.k2);
-            let maxP = Math.max(proc.p1, proc.pX, proc.p2);
-            let predlog = maxP === proc.p1 ? '1' : (maxP === proc.pX ? 'X' : '2');
-            let tipText = predlog === '1' ? 'ТИП 1' : (predlog === 'X' ? 'ТИП X' : 'ТИП 2');
+            // Нула значи дека коефициентот недостасува; не го третираме како реален коефициент.
+            const koeficienti = [mec.k1, mec.kx, mec.k2]
+                .map(Number)
+                .filter(k => Number.isFinite(k) && k > 0);
+            if (koeficienti.length === 0) return;
 
-            tableHTML += `
-                <tr>
-                    <td class="code-col">${mec.sifra}</td>
-                    <td class="time-col">${mec.vreme}</td>
-                    <td class="team-col">${mec.domakin} - ${mec.gosti}</td>
-                    <td>
-                        <span class="odds-val">${mec.k1 > 0 ? mec.k1 : '-'}</span>
-                        <span class="prob-val">${proc.p1 > 0 ? proc.p1.toFixed(0) + '%' : ''}</span>
-                    </td>
-                    <td>
-                        <span class="odds-val">${mec.kx > 0 ? mec.kx : '-'}</span>
-                        <span class="prob-val">${proc.pX > 0 ? proc.pX.toFixed(0) + '%' : ''}</span>
-                    </td>
-                    <td>
-                        <span class="odds-val">${mec.k2 > 0 ? mec.k2 : '-'}</span>
-                        <span class="prob-val">${proc.p2 > 0 ? proc.p2.toFixed(0) + '%' : ''}</span>
-                    </td>
-                    <td class="odds-val">${mec.gg > 0 ? mec.gg : '-'}</td>
-                    <td class="odds-val">${mec.tg2plus > 0 ? mec.tg2plus : '-'}</td>
-                    <td><span class="excel-tip">${tipText}</span></td>
-                </tr>
-            `;
+            const najmalku = Math.min(...koeficienti);
+            if (najmalku >= 1.20 && najmalku <= 1.70) {
+                sigurnaZona.push(mec);
+            } else if (najmalku > 1.70) {
+                rizicnaZona.push(mec);
+            }
         });
 
-        tableHTML += `</tbody></table></div>`;
-        kontejner.innerHTML = tableHTML;
+        return { sigurnaZona, rizicnaZona };
+    }
+
+    function prikaziSema(mecevi) {
+        const kontejner = document.getElementById('rezultati');
+        const { sigurnaZona, rizicnaZona } = podeliPoSema(mecevi);
+
+        if (mecevi.length === 0) {
+            kontejner.innerHTML = '<p style="color:var(--danger); text-align:center;">Не се пронајдени мечеви. Провери го текстот.</p>';
+            return;
+        }
+
+        const napraviTabela = (lista) => {
+            if (lista.length === 0) {
+                return '<p style="padding:12px;color:var(--text-muted);">Нема мечеви во оваа зона.</p>';
+            }
+            let html = '<div class="table-responsive"><table><thead><tr><th>Шифра</th><th>Време</th><th style="text-align:left;">Меч</th><th>1</th><th>X</th><th>2</th></tr></thead><tbody>';
+            lista.forEach((mec) => {
+                html += '<tr>' +
+                    '<td class="code-col">' + (mec.sifra ?? '-') + '</td>' +
+                    '<td class="time-col">' + (mec.vreme ?? '-') + '</td>' +
+                    '<td class="team-col">' + (mec.domakin ?? '-') + ' - ' + (mec.gosti ?? '-') + '</td>' +
+                    '<td class="odds-val">' + (mec.k1 > 0 ? mec.k1 : '-') + '</td>' +
+                    '<td class="odds-val">' + (mec.kx > 0 ? mec.kx : '-') + '</td>' +
+                    '<td class="odds-val">' + (mec.k2 > 0 ? mec.k2 : '-') + '</td>' +
+                    '</tr>';
+            });
+            return html + '</tbody></table></div>';
+        };
+
+        kontejner.innerHTML =
+            '<section style="margin:0 0 22px;padding:12px;border:1px solid #10b981;border-radius:10px;">' +
+                '<h3 style="color:#10b981;margin-bottom:10px;">СИГУРНА ЗОНА (' + sigurnaZona.length + ')</h3>' +
+                napraviTabela(sigurnaZona) +
+            '</section>' +
+            '<section style="margin:0 0 22px;padding:12px;border:1px solid #ef4444;border-radius:10px;">' +
+                '<h3 style="color:#ef4444;margin-bottom:10px;">РИЗИЧНА ЗОНА (' + rizicnaZona.length + ')</h3>' +
+                napraviTabela(rizicnaZona) +
+            '</section>';
+    }
+
+    document.getElementById('btnAnaliziraj').addEventListener('click', () => {
+        const mecevi = parsirajSportLife(document.getElementById('vnesBilten').value);
+        prikaziSema(mecevi);
     });
 
     const ZLATKO_GEMINI_ENDPOINT = 'https://zlatko-gemini-free.zlatkomarina0.workers.dev/v1/chat';
